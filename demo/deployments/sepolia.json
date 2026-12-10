@@ -1,0 +1,39 @@
+{
+  "network": "sepolia",
+  "date": "2026-12-10T06:02:21.003Z",
+  "classHash": "0x485088e3ad0619ba049842889601e43e7a9e5340f706c1e0fb797686394c328",
+  "declareTx": "0xa2aa23b08ff7ef99bdc73aad2bfe8468f287f7878869c34b2e0bcfb217e67b",
+  "agentAccount": "0x0706f80e92f74286221801ed71403007b03f8bfed9493d6e6f0987870d366739",
+  "owner": "0x05752652780fd13c515d31395f19cb63e2be9d90d376d266a5a44b80ab2f2b39",
+  "agentPublicKey": "0x11f11005c62f689e6135b38241160f8969798fcdb5c8256ea53181fd12fd6a8",
+  "steps": [
+    {
+      "step": "Deploy agent account",
+      "outcome": "deployed",
+      "tx": "0x3a42ac4942bb107ea580906c4782b9a50bec4db41661516cea9f8d9d7c5f61f"
+    },
+    {
+      "step": "Owner funds + adds agent",
+      "outcome": "succeeded",
+      "tx": "0x1cd139937a644a850d06d5effcfe3c25ce886f0493aa0628d033ab4818c310e"
+    },
+    {
+      "step": "Agent pays 3 STRK",
+      "outcome": "succeeded",
+      "tx": "0x42fee9b8a8888aec5961ae89015c43c5866a4eb8d1b9d06a217d64c22a99721"
+    },
+    {
+      "step": "Agent tries 5 STRK",
+      "outcome": "blocked: over per-payment cap"
+    },
+    {
+      "step": "Owner revokes agent",
+      "outcome": "succeeded",
+      "tx": "0x6b3a5e2aa240042678a4be0cb828cca277a60777993f5401dfdc1db6abae8f9"
+    },
+    {
+      "step": "Agent tries 1 STRK",
+      "outcome": "blocked: agent revoked"
+    }
+  ]
+}

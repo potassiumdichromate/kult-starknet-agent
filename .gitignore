@@ -1,0 +1,15 @@
+# Keys and RPC URLs
+.env
+.env.*
+!.env.example
+
+# Build output
+target/
+.snfoundry_cache/
+
+# Demo
+demo/node_modules/
+demo/deployments/devnet.json
+
+# Local drafts (not for the public repo)
+notes/

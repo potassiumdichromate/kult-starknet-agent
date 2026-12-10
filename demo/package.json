@@ -1,0 +1,21 @@
+{
+  "name": "kult-starknet-agent-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "tsx src/demo.ts",
+    "demo:sepolia": "tsx src/demo.ts --sepolia",
+    "new-owner": "tsx src/new-owner.ts --sepolia",
+    "deploy-owner": "tsx src/deploy-owner.ts --sepolia",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "17.2.3",
+    "starknet": "10.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.12",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}
