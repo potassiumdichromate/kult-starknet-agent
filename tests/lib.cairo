@@ -1,10 +1,15 @@
 pub mod common;
 mod test_access;
+mod test_adversarial;
+mod test_aggregate;
 mod test_calls;
 mod test_expiry;
+mod test_fees;
 mod test_limits;
+mod test_ownership;
 mod test_payments;
 mod test_policy;
 mod test_protocol;
+mod test_recipients;
 mod test_revoke;
 mod test_signatures;

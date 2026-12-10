@@ -1,42 +1,46 @@
 //! Owner functions called by anyone else: rejected.
-//! The owner can withdraw and change limits regardless of agent state.
+//! The owner can withdraw and change policies regardless of agent state.
 
 use kult_agent::agent_account::AgentAccount;
 use kult_agent::interface::{
-    AgentStatus, Errors, IAgentAccountDispatcherTrait, IAgentAccountSafeDispatcherTrait,
+    AgentPolicy, AgentStatus, Errors, IAgentAccountDispatcherTrait,
+    IAgentAccountSafeDispatcherTrait,
 };
 use snforge_std::{EventSpyAssertionsTrait, spy_events, start_cheat_block_timestamp_global};
 use crate::common::{
-    CAP, DAY, FUNDING, LIMIT, ONE, OWNER, Outcome, SHOP, START, STRANGER, SetupTrait, as_caller,
-    as_owner, other_key, pay, setup, setup_with,
+    CAP, DAY, FUNDING, LIMIT, ONE, OWNER, Outcome, START, STRANGER, SetupTrait, add_agent,
+    as_caller, as_owner, assert_fails_with, default_policy, deploy, other_key, pay, setup,
+    setup_with,
 };
-
-fn assert_not_owner(res: Result<(), Array<felt252>>) {
-    match res {
-        Result::Ok(_) => panic!("expected the call to fail"),
-        Result::Err(err) => assert_eq!(*err.at(0), Errors::NOT_OWNER),
-    }
-}
 
 #[test]
 #[feature("safe_dispatcher")]
 fn owner_functions_refuse_anyone_else() {
     let s = setup();
     let key = s.agent.public_key;
+    let p = default_policy(@s);
     // A stranger, and the account itself (which is what an agent transaction would be).
     for who in array![STRANGER(), s.account] {
         as_caller(@s, who);
-        assert_not_owner(
-            s.admin_safe().add_agent(other_key().public_key, s.token, LIMIT, DAY, CAP, 0),
-        );
+        assert_fails_with(s.admin_safe().add_agent(other_key().public_key, p), Errors::NOT_OWNER);
         as_caller(@s, who);
-        assert_not_owner(s.admin_safe().set_limits(key, 100 * ONE, DAY, 100 * ONE, 0));
+        assert_fails_with(s.admin_safe().set_policy(key, p), Errors::NOT_OWNER);
         as_caller(@s, who);
-        assert_not_owner(s.admin_safe().revoke_agent(key));
+        assert_fails_with(s.admin_safe().set_recipient(key, who, true), Errors::NOT_OWNER);
         as_caller(@s, who);
-        assert_not_owner(s.admin_safe().withdraw(s.token, who, 1 * ONE));
+        assert_fails_with(s.admin_safe().revoke_agent(key), Errors::NOT_OWNER);
         as_caller(@s, who);
-        assert_not_owner(s.admin_safe().transfer_ownership(who));
+        assert_fails_with(s.admin_safe().set_paused(true), Errors::NOT_OWNER);
+        as_caller(@s, who);
+        assert_fails_with(s.admin_safe().set_shared_limit(s.token, 1, DAY), Errors::NOT_OWNER);
+        as_caller(@s, who);
+        assert_fails_with(s.admin_safe().set_shared_fee_limit(1, DAY), Errors::NOT_OWNER);
+        as_caller(@s, who);
+        assert_fails_with(s.admin_safe().withdraw(s.token, who, 1 * ONE), Errors::NOT_OWNER);
+        as_caller(@s, who);
+        assert_fails_with(s.admin_safe().transfer_ownership(who), Errors::NOT_OWNER);
+        as_caller(@s, who);
+        assert_fails_with(s.admin_safe().cancel_ownership_transfer(), Errors::NOT_OWNER);
     }
     assert_eq!(s.admin().owner(), OWNER());
     assert_eq!(s.admin().get_agent(key).status, AgentStatus::Active);
@@ -46,19 +50,18 @@ fn owner_functions_refuse_anyone_else() {
 #[test]
 fn owner_can_withdraw_whatever_the_agent_state() {
     let s = setup();
-    // Active agent.
     as_owner(@s);
     s.admin().withdraw(s.token, OWNER(), 10 * ONE);
-    // Revoked agent.
     as_owner(@s);
     s.admin().revoke_agent(s.agent.public_key);
     as_owner(@s);
     s.admin().withdraw(s.token, OWNER(), 10 * ONE);
-    assert_eq!(s.balance_of(OWNER()), 20 * ONE);
-    // Limits don't apply to the owner: withdraw more than an agent's daily limit.
+    as_owner(@s);
+    s.admin().set_paused(true);
+    // Limits don't apply to the owner: more than an agent's daily limit, while paused.
     as_owner(@s);
     s.admin().withdraw(s.token, OWNER(), 50 * ONE);
-    assert_eq!(s.balance_of(OWNER()), 70 * ONE);
+    assert_eq!(s.balance_of(s.account), FUNDING - 70 * ONE);
 }
 
 #[test]
@@ -73,27 +76,24 @@ fn owner_can_withdraw_when_the_agent_has_spent_its_limit() {
 }
 
 #[test]
-fn owner_can_change_limits() {
+fn owner_can_change_the_policy() {
     let s = setup();
     let key = s.agent.public_key;
     assert_eq!(pay(@s, 5 * ONE), Outcome::Rejected(Errors::OVER_CAP));
 
+    let mut p = default_policy(@s);
+    p.limit_per_period = 20 * ONE;
+    p.max_per_payment = 6 * ONE;
     let mut spy = spy_events();
     as_owner(@s);
-    s.admin().set_limits(key, 20 * ONE, DAY, 6 * ONE, 0);
+    s.admin().set_policy(key, p);
     spy
         .assert_emitted(
             @array![
                 (
                     s.account,
-                    AgentAccount::Event::LimitsChanged(
-                        AgentAccount::LimitsChanged {
-                            pubkey: key,
-                            limit_per_period: 20 * ONE,
-                            period_secs: DAY,
-                            max_per_tx: 6 * ONE,
-                            expires_at: 0,
-                        },
+                    AgentAccount::Event::PolicyChanged(
+                        AgentAccount::PolicyChanged { pubkey: key, policy: p },
                     ),
                 ),
             ],
@@ -103,22 +103,36 @@ fn owner_can_change_limits() {
     assert_eq!(s.admin().remaining(key), 15 * ONE);
 
     // Lowering the limit below what's already spent leaves nothing for this window.
+    p.limit_per_period = 4 * ONE;
+    p.max_per_payment = 4 * ONE;
     as_owner(@s);
-    s.admin().set_limits(key, 4 * ONE, DAY, 4 * ONE, 0);
+    s.admin().set_policy(key, p);
     assert_eq!(s.admin().remaining(key), 0);
     assert_eq!(pay(@s, 1), Outcome::Rejected(Errors::OVER_LIMIT));
 }
 
 #[test]
-fn owner_can_change_limits_of_a_revoked_agent_without_unrevoking_it() {
+#[should_panic(expected: 'token is fixed')]
+fn the_agent_token_cannot_change() {
+    let s = setup();
+    let mut p = default_policy(@s);
+    p.token = s.other_token;
+    as_owner(@s);
+    s.admin().set_policy(s.agent.public_key, p);
+}
+
+#[test]
+fn owner_can_change_a_revoked_agent_without_unrevoking_it() {
     let s = setup();
     let key = s.agent.public_key;
     as_owner(@s);
     s.admin().revoke_agent(key);
+    let mut p = default_policy(@s);
+    p.limit_per_period = 20 * ONE;
     as_owner(@s);
-    s.admin().set_limits(key, 20 * ONE, DAY, 6 * ONE, 0);
+    s.admin().set_policy(key, p);
     let info = s.admin().get_agent(key);
-    assert_eq!(info.limit_per_period, 20 * ONE);
+    assert_eq!(info.policy.limit_per_period, 20 * ONE);
     assert_eq!(info.status, AgentStatus::Revoked);
     assert_eq!(pay(@s, 1), Outcome::Rejected(Errors::AGENT_REVOKED));
 }
@@ -129,76 +143,40 @@ fn owner_can_extend_an_expired_agent() {
     let s = setup_with(LIMIT, DAY, CAP, expires);
     start_cheat_block_timestamp_global(expires + 1);
     assert_eq!(pay(@s, 1), Outcome::Rejected(Errors::AGENT_EXPIRED));
+    let mut p = default_policy(@s);
+    p.expires_at = expires + 30 * DAY;
     as_owner(@s);
-    s.admin().set_limits(s.agent.public_key, LIMIT, DAY, CAP, expires + 30 * DAY);
+    s.admin().set_policy(s.agent.public_key, p);
     assert_eq!(pay(@s, 1 * ONE), Outcome::Executed);
 }
 
 #[test]
-fn ownership_transfer_moves_control() {
-    let s = setup();
-    let new_owner = STRANGER();
-    let mut spy = spy_events();
-    as_owner(@s);
-    s.admin().transfer_ownership(new_owner);
-    spy
-        .assert_emitted(
-            @array![
-                (
-                    s.account,
-                    AgentAccount::Event::OwnershipTransferred(
-                        AgentAccount::OwnershipTransferred { previous_owner: OWNER(), new_owner },
-                    ),
-                ),
-            ],
-        );
-    assert_eq!(s.admin().owner(), new_owner);
-
-    as_caller(@s, new_owner);
-    s.admin().revoke_agent(s.agent.public_key);
-    assert_eq!(pay(@s, 1), Outcome::Rejected(Errors::AGENT_REVOKED));
-}
-
-#[test]
-#[feature("safe_dispatcher")]
-fn old_owner_loses_control_after_transfer() {
-    let s = setup();
-    as_owner(@s);
-    s.admin().transfer_ownership(STRANGER());
-    as_owner(@s);
-    assert_not_owner(s.admin_safe().revoke_agent(s.agent.public_key));
-}
-
-#[test]
 fn add_agent_records_the_policy_and_emits() {
-    let s = setup();
+    let s = deploy();
     let key = other_key().public_key;
+    let mut p = default_policy(@s);
+    p.limit_per_period = 5 * ONE;
+    p.max_per_payment = 1 * ONE;
+    p.expires_at = START + DAY;
     let mut spy = spy_events();
-    as_owner(@s);
-    s.admin().add_agent(key, s.token, 5 * ONE, 3_600, 1 * ONE, START + DAY);
+    add_agent(@s, key, p);
     spy
         .assert_emitted(
             @array![
                 (
                     s.account,
                     AgentAccount::Event::AgentAdded(
-                        AgentAccount::AgentAdded {
-                            pubkey: key,
-                            token: s.token,
-                            limit_per_period: 5 * ONE,
-                            period_secs: 3_600,
-                            max_per_tx: 1 * ONE,
-                            expires_at: START + DAY,
-                        },
+                        AgentAccount::AgentAdded { pubkey: key, policy: p }
                     ),
                 ),
             ],
         );
     let info = s.admin().get_agent(key);
-    assert_eq!(info.token, s.token);
-    assert_eq!(info.limit_per_period, 5 * ONE);
-    assert_eq!(info.max_per_tx, 1 * ONE);
+    assert_eq!(info.policy, p);
     assert_eq!(info.status, AgentStatus::Active);
+    assert_eq!(info.spent_this_period, 0);
+    assert_eq!(info.payments_this_period, 0);
+    assert_eq!(info.fees_this_period, 0);
     assert_eq!(s.admin().remaining(key), 5 * ONE);
     assert_eq!(s.admin().get_agent('nobody').status, AgentStatus::Unknown);
 }
@@ -206,26 +184,28 @@ fn add_agent_records_the_policy_and_emits() {
 #[test]
 #[feature("safe_dispatcher")]
 fn add_agent_rejects_bad_policies() {
-    let s = setup();
+    let s = deploy();
     let key = other_key().public_key;
-    let bad = array![
-        (5 * ONE, 0_u64, 1 * ONE, 0_u64), // zero period
-        (0, DAY, 0, 0), // zero limit
-        (5 * ONE, DAY, 0, 0), // zero cap
-        (5 * ONE, DAY, 6 * ONE, 0), // cap over the limit
-        (5 * ONE, DAY, 1 * ONE, START), // already expired
+    let base = default_policy(@s);
+    let bad: Array<AgentPolicy> = array![
+        AgentPolicy { period_secs: 0, ..base },
+        AgentPolicy { limit_per_period: 0, max_per_payment: 0, ..base },
+        AgentPolicy { max_per_payment: 0, ..base },
+        AgentPolicy { max_per_payment: LIMIT + 1, ..base }, // cap over the limit
+        AgentPolicy { max_payments_per_period: 0, ..base },
+        AgentPolicy { max_fee_per_tx: 0, ..base },
+        AgentPolicy { fee_limit_per_period: base.max_fee_per_tx - 1, ..base },
+        AgentPolicy { expires_at: START, ..base }, // already expired
     ];
-    for (limit, period, cap, expires) in bad {
+    for p in bad {
         as_owner(@s);
-        match s.admin_safe().add_agent(key, s.token, limit, period, cap, expires) {
-            Result::Ok(_) => panic!("bad policy accepted"),
-            Result::Err(err) => assert_eq!(*err.at(0), Errors::BAD_POLICY),
-        }
+        assert_fails_with(s.admin_safe().add_agent(key, p), Errors::BAD_POLICY);
     }
     as_owner(@s);
-    match s.admin_safe().add_agent(key, 0.try_into().unwrap(), LIMIT, DAY, CAP, 0) {
-        Result::Ok(_) => panic!("zero token accepted"),
-        Result::Err(err) => assert_eq!(*err.at(0), Errors::ZERO_ADDRESS),
-    }
-    assert_eq!(s.balance_of(SHOP()), 0);
+    assert_fails_with(
+        s.admin_safe().add_agent(key, AgentPolicy { token: 0.try_into().unwrap(), ..base }),
+        Errors::ZERO_ADDRESS,
+    );
+    as_owner(@s);
+    assert_fails_with(s.admin_safe().add_agent(0, base), Errors::BAD_POLICY);
 }

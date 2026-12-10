@@ -47,5 +47,5 @@ fn declare_is_refused() {
 #[should_panic(expected: 'deploy via UDC only')]
 fn deploy_account_is_refused() {
     let s = setup();
-    s.protocol().__validate_deploy__(0x123, 0, OWNER());
+    s.protocol().__validate_deploy__(0x123, 0, OWNER(), s.token);
 }

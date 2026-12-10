@@ -1,39 +1,74 @@
 {
   "network": "sepolia",
-  "date": "2026-12-10T06:02:21.003Z",
-  "classHash": "0x485088e3ad0619ba049842889601e43e7a9e5340f706c1e0fb797686394c328",
-  "declareTx": "0xa2aa23b08ff7ef99bdc73aad2bfe8468f287f7878869c34b2e0bcfb217e67b",
-  "agentAccount": "0x0706f80e92f74286221801ed71403007b03f8bfed9493d6e6f0987870d366739",
+  "date": "2026-12-10T17:34:22.109Z",
+  "classHash": "0xf8e6f95907332333e7d970894903d8e13562cbaffc167526def38495ef1272",
+  "declareTx": "0x6d2f065b46764d884f9d2e07a23ee4815e1115b20b8b58f01875ea71c5560d3",
+  "agentAccount": "0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8",
   "owner": "0x05752652780fd13c515d31395f19cb63e2be9d90d376d266a5a44b80ab2f2b39",
-  "agentPublicKey": "0x11f11005c62f689e6135b38241160f8969798fcdb5c8256ea53181fd12fd6a8",
+  "agentPublicKey": "0x2c42185b9c88060486e0bd6b4cf461f84f41c5fa9fcbdd427dfacedff4e28a7",
+  "policy": {
+    "maxPerPayment": "4000000000000000000",
+    "limitPerDay": "10000000000000000000",
+    "maxPaymentsPerDay": "5",
+    "maxFeePerTx": "1000000000000000000",
+    "maxTip": "1000000000",
+    "feeLimitPerDay": "3000000000000000000",
+    "expiresAt": "0",
+    "restrictRecipients": "true",
+    "canSignMessages": "false"
+  },
+  "sharedLimitPerDay": "20000000000000000000",
+  "sharedFeeLimitPerDay": "5000000000000000000",
   "steps": [
     {
       "step": "Deploy agent account",
       "outcome": "deployed",
-      "tx": "0x3a42ac4942bb107ea580906c4782b9a50bec4db41661516cea9f8d9d7c5f61f"
+      "tx": "0x2cd0df7ecc9938a059f9f95472d854153e01e90abb07cd71221864a0cd817fb"
     },
     {
-      "step": "Owner funds + adds agent",
+      "step": "Owner sets up the agent",
       "outcome": "succeeded",
-      "tx": "0x1cd139937a644a850d06d5effcfe3c25ce886f0493aa0628d033ab4818c310e"
+      "tx": "0x46b0a6e00f5b313cce5dd642dc03d70205fbfca5ac6530b5f6180e9a0380c24"
     },
     {
       "step": "Agent pays 3 STRK",
       "outcome": "succeeded",
-      "tx": "0x42fee9b8a8888aec5961ae89015c43c5866a4eb8d1b9d06a217d64c22a99721"
+      "tx": "0x70fe53d5cf4eb79c1475bedff2b0a010b5347db260baf7210005b9a84b099cd"
     },
     {
       "step": "Agent tries 5 STRK",
-      "outcome": "blocked: over per-payment cap"
+      "outcome": "blocked: over per-payment cap",
+      "rpcError": "starknet_addInvokeTransaction → error 55 \"Account validation failed\": 'over per-payment cap'"
+    },
+    {
+      "step": "Agent pays 4 STRK",
+      "outcome": "succeeded",
+      "tx": "0x721a5343ab65bcea826aa24c990e1e884e05d106ebe97516d17444bea96d096"
+    },
+    {
+      "step": "Agent tries 4 STRK more",
+      "outcome": "blocked: over period limit",
+      "rpcError": "starknet_addInvokeTransaction → error 55 \"Account validation failed\": 'over period limit'"
+    },
+    {
+      "step": "Agent pays a stranger",
+      "outcome": "blocked: recipient not allowed",
+      "rpcError": "starknet_addInvokeTransaction → error 55 \"Account validation failed\": 'recipient not allowed'"
+    },
+    {
+      "step": "Agent tries a 1.5 STRK fee",
+      "outcome": "blocked: over fee cap",
+      "rpcError": "starknet_addInvokeTransaction → error 55 \"Account validation failed\": 'over fee cap'"
     },
     {
       "step": "Owner revokes agent",
       "outcome": "succeeded",
-      "tx": "0x6b3a5e2aa240042678a4be0cb828cca277a60777993f5401dfdc1db6abae8f9"
+      "tx": "0x910ff1eb74305f98ab553f89d16d74761b54064004db96059e96ba301cd762"
     },
     {
-      "step": "Agent tries 1 STRK",
-      "outcome": "blocked: agent revoked"
+      "step": "Agent tries 1 STRK, revoked",
+      "outcome": "blocked: agent revoked",
+      "rpcError": "starknet_addInvokeTransaction → error 55 \"Account validation failed\": 'agent revoked'"
     }
   ]
 }

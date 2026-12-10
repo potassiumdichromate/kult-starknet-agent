@@ -6,8 +6,8 @@ use kult_agent::interface::{
 };
 use snforge_std::{EventSpyAssertionsTrait, spy_events};
 use crate::common::{
-    ONE, Outcome, SHOP, SetupTrait, agent_signature, as_owner, execute_as_agent, pay, pay_call,
-    setup,
+    ONE, Outcome, SHOP, SetupTrait, add_agent, agent_signature, as_owner, default_policy, deploy,
+    execute_as_agent, pay, pay_call, setup,
 };
 
 #[test]
@@ -61,7 +61,10 @@ fn revoked_agent_also_fails_in_execute() {
 
 #[test]
 fn revoked_agent_signature_is_no_longer_valid() {
-    let s = setup();
+    let s = deploy();
+    let mut p = default_policy(@s);
+    p.can_sign_messages = true;
+    add_agent(@s, s.agent.public_key, p);
     let hash = 'some message';
     let sig = agent_signature(s.agent, hash);
     assert_eq!(s.protocol().is_valid_signature(hash, sig.clone()), starknet::VALIDATED);
@@ -87,6 +90,5 @@ fn a_revoked_key_cannot_be_added_back() {
     let s = setup();
     as_owner(@s);
     s.admin().revoke_agent(s.agent.public_key);
-    as_owner(@s);
-    s.admin().add_agent(s.agent.public_key, s.token, 10 * ONE, 86_400, 4 * ONE, 0);
+    add_agent(@s, s.agent.public_key, default_policy(@s));
 }

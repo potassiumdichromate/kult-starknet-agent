@@ -100,3 +100,9 @@ fn one_bad_call_sinks_the_whole_multicall() {
     );
     assert_eq!(s.balance_of(SHOP()), 0);
 }
+
+#[test]
+fn transfer_to_the_zero_address_is_refused() {
+    let s = setup();
+    assert_refused(@s, array![transfer_call(s.token, crate::common::ZERO(), 1 * ONE)]);
+}

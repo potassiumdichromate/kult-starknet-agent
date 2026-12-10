@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Cairo format, build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Versions come from .tool-versions: Scarb 2.22.0, Starknet Foundry 0.65.0.
+      - uses: software-mansion/setup-scarb@v1
+      - uses: foundry-rs/setup-snfoundry@v6
+      - name: Format
+        run: scarb fmt --check
+      - name: Build
+        run: scarb build
+      - name: Tests (unit, adversarial, fuzz)
+        run: snforge test --fuzzer-runs 256
+
+  demo-typecheck:
+    name: Demo typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  devnet-e2e:
+    name: End-to-end demo on devnet
+    runs-on: ubuntu-latest
+    needs: [contract, demo-typecheck]
+    env:
+      DEVNET_VERSION: v0.12.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: software-mansion/setup-scarb@v1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Build contract
+        run: scarb build
+      - name: Install starknet-devnet
+        run: |
+          curl -sSfL -o devnet.tar.gz \
+            "https://github.com/software-mansion/starknet-devnet/releases/download/${DEVNET_VERSION}/starknet-devnet-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf devnet.tar.gz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Start devnet
+        run: |
+          starknet-devnet --seed 0 --port 5050 > devnet.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:5050/is_alive && exit 0
+            sleep 1
+          done
+          cat devnet.log
+          exit 1
+      - name: Run the demo
+        working-directory: demo
+        run: |
+          npm ci
+          npm run demo
