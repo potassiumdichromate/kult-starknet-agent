@@ -1,11 +1,12 @@
 {
   "network": "sepolia",
-  "date": "2026-12-10T17:34:22.109Z",
+  "date": "2026-12-12T07:56:46.076Z",
   "classHash": "0xf8e6f95907332333e7d970894903d8e13562cbaffc167526def38495ef1272",
   "declareTx": "0x6d2f065b46764d884f9d2e07a23ee4815e1115b20b8b58f01875ea71c5560d3",
-  "agentAccount": "0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8",
+  "agentAccount": "0x04b78e5aea635a7580342a46f222019fe6fc450a8455769d31cc6ac99e286507",
   "owner": "0x05752652780fd13c515d31395f19cb63e2be9d90d376d266a5a44b80ab2f2b39",
-  "agentPublicKey": "0x2c42185b9c88060486e0bd6b4cf461f84f41c5fa9fcbdd427dfacedff4e28a7",
+  "merchant": "0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8",
+  "agentPublicKey": "0x725622f431af14ddb2f96fa3db7a22ffb31c0c981c8d8d219cdce8cd3c9dec7",
   "policy": {
     "maxPerPayment": "4000000000000000000",
     "limitPerDay": "10000000000000000000",
@@ -23,17 +24,20 @@
     {
       "step": "Deploy agent account",
       "outcome": "deployed",
-      "tx": "0x2cd0df7ecc9938a059f9f95472d854153e01e90abb07cd71221864a0cd817fb"
+      "tx": "0x10b36f49309efa3377c3dac104c9398f469bff9d6c02ca642bc225e0a41de5a",
+      "block": 19525513
     },
     {
       "step": "Owner sets up the agent",
       "outcome": "succeeded",
-      "tx": "0x46b0a6e00f5b313cce5dd642dc03d70205fbfca5ac6530b5f6180e9a0380c24"
+      "tx": "0x3e22dd9b286c67ce7a284e0fb8fd9bd621f3bc82dcd65f93f66302fdcd0b68f",
+      "block": 19525522
     },
     {
       "step": "Agent pays 3 STRK",
       "outcome": "succeeded",
-      "tx": "0x70fe53d5cf4eb79c1475bedff2b0a010b5347db260baf7210005b9a84b099cd"
+      "tx": "0x4fe5a9252d5f27d84a74348a20cc30681301ba2df7237955c9b600abca68e06",
+      "block": 19525528
     },
     {
       "step": "Agent tries 5 STRK",
@@ -43,7 +47,8 @@
     {
       "step": "Agent pays 4 STRK",
       "outcome": "succeeded",
-      "tx": "0x721a5343ab65bcea826aa24c990e1e884e05d106ebe97516d17444bea96d096"
+      "tx": "0x4bf2a2281249d41acb4f2f6a908eaa604fe1148f8c963850c7e599cbef0b627",
+      "block": 19525533
     },
     {
       "step": "Agent tries 4 STRK more",
@@ -63,7 +68,8 @@
     {
       "step": "Owner revokes agent",
       "outcome": "succeeded",
-      "tx": "0x910ff1eb74305f98ab553f89d16d74761b54064004db96059e96ba301cd762"
+      "tx": "0x4d9f7675c4ccd721611c5ae615fee069b5f04d0df9ec85e2a6ffb0fba7491cc",
+      "block": 19525543
     },
     {
       "step": "Agent tries 1 STRK, revoked",

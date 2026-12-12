@@ -65,7 +65,9 @@ const SIGNED = { skipValidate: false, tip: 0 } as const;
 
 config.set('logLevel', 'ERROR'); // quiet starknet.js tip-estimation warnings
 
-type Result = { step: string; outcome: string; tx?: string; rpcError?: string };
+type Result = { step: string; outcome: string; tx?: string; block?: number; rpcError?: string };
+/** The block a transaction landed in, from its receipt. */
+const blockOf = (receipt: { value: unknown }) => (receipt.value as { block_number?: number }).block_number;
 const results: Result[] = [];
 
 async function main() {
@@ -100,7 +102,8 @@ async function main() {
   const accountAddress = num.toHex64(deployed.contract_address);
   info('Agent account', accountAddress);
   link(contractLink(accountAddress));
-  results.push({ step: 'Deploy agent account', outcome: 'deployed', tx: deployed.transaction_hash });
+  const deployReceipt = await provider.waitForTransaction(deployed.transaction_hash);
+  results.push({ step: 'Deploy agent account', outcome: 'deployed', tx: deployed.transaction_hash, block: blockOf(deployReceipt) });
 
   const agentKey = randomPrivateKey(); // a demo key, generated fresh each run and never stored
   const agentSigner = new AgentSigner(agentKey);
@@ -131,10 +134,10 @@ async function main() {
       calldata: CallData.compile({ pubkey, recipient: merchant, allowed: 1 }),
     },
   ]);
-  await provider.waitForTransaction(setup.transaction_hash);
+  const setupReceipt = await provider.waitForTransaction(setup.transaction_hash);
+  results.push({ step: 'Owner sets up the agent', outcome: 'succeeded', tx: setup.transaction_hash, block: blockOf(setupReceipt) });
   ok(`Owner funded the account with ${strk(FUNDING)}, set shared limits, added kult-agent-1, allow-listed the merchant`);
   link(txLink(setup.transaction_hash));
-  results.push({ step: 'Owner sets up the agent', outcome: 'succeeded', tx: setup.transaction_hash });
   await showAgent(accountAddress, pubkey);
 
   // Fee bounds from a valid payment, reused below so the blocked attempts really are sent
@@ -173,10 +176,10 @@ async function main() {
   // ── 8. Revoke ─────────────────────────────────────────────────────────────────────────
   step(8, 'The owner revokes the agent');
   const revoke = await owner.execute({ contractAddress: accountAddress, entrypoint: 'revoke_agent', calldata: [pubkey] });
-  await provider.waitForTransaction(revoke.transaction_hash);
+  const revokeReceipt = await provider.waitForTransaction(revoke.transaction_hash);
   ok('kult-agent-1 revoked by the owner wallet');
   link(txLink(revoke.transaction_hash));
-  results.push({ step: 'Owner revokes agent', outcome: 'succeeded', tx: revoke.transaction_hash });
+  results.push({ step: 'Owner revokes agent', outcome: 'succeeded', tx: revoke.transaction_hash, block: blockOf(revokeReceipt) });
   await showAgent(accountAddress, pubkey);
 
   // ── 9. Revoked ────────────────────────────────────────────────────────────────────────
@@ -199,9 +202,11 @@ async function main() {
         network,
         date: new Date().toISOString(),
         classHash: declared.class_hash,
-        declareTx: declared.transaction_hash || undefined,
+        // The class was declared by an earlier run when this one finds it already there.
+        declareTx: declared.transaction_hash || previousDeclareTx(file, declared.class_hash),
         agentAccount: accountAddress,
         owner: owner.address,
+        merchant,
         agentPublicKey: pubkey,
         policy: Object.fromEntries(Object.entries(POLICY).map(([k, v]) => [k, v.toString()])),
         sharedLimitPerDay: SHARED_LIMIT_PER_DAY.toString(),
@@ -213,6 +218,16 @@ async function main() {
     ) + '\n',
   );
   console.log(dim(`\n    Saved to ${file}\n`));
+}
+
+/** The declare transaction an earlier run saved for the same class, if any. */
+function previousDeclareTx(file: string, classHash: string): string | undefined {
+  try {
+    const prev = JSON.parse(readFileSync(file, 'utf8'));
+    return prev.classHash && BigInt(prev.classHash) === BigInt(classHash) ? prev.declareTx : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `AgentPolicy`, serialised in field order. */
@@ -287,7 +302,7 @@ async function expectPaid(agent: Account, call: Call, label: string) {
   if (!receipt.isSuccess()) throw new Error(`${label}: transaction ${res.transaction_hash} did not succeed`);
   ok(`${label}: succeeded`);
   link(txLink(res.transaction_hash));
-  results.push({ step: label, outcome: 'succeeded', tx: res.transaction_hash });
+  results.push({ step: label, outcome: 'succeeded', tx: res.transaction_hash, block: blockOf(receipt) });
 }
 
 /**

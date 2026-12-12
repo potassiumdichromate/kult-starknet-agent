@@ -25,31 +25,34 @@ It's the first piece of KULT's agent-to-agent commerce on Starknet. On Base, eac
 
 ## Live on Starknet Sepolia
 
-Run of 10 December 2026 (v2 contract):
+Run of 12 December 2026 (v2 contract). The full terminal output of this run is in [`docs/sepolia-run.txt`](docs/sepolia-run.txt).
 
 | | |
 |---|---|
-| Class hash | [`0xf8e6f959…1272`](https://sepolia.voyager.online/class/0xf8e6f95907332333e7d970894903d8e13562cbaffc167526def38495ef1272) ([declare tx](https://sepolia.voyager.online/tx/0x6d2f065b46764d884f9d2e07a23ee4815e1115b20b8b58f01875ea71c5560d3)) |
-| Agent account | [`0x0787e675…8ef8`](https://sepolia.voyager.online/contract/0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8) |
+| Class hash | [`0xf8e6f959…1272`](https://sepolia.voyager.online/class/0xf8e6f95907332333e7d970894903d8e13562cbaffc167526def38495ef1272) ([declare tx](https://sepolia.voyager.online/tx/0x6d2f065b46764d884f9d2e07a23ee4815e1115b20b8b58f01875ea71c5560d3), 10 December 2026). `scarb build` of this commit produces the same hash. |
+| Agent account | [`0x04b78e5a…6507`](https://sepolia.voyager.online/contract/0x04b78e5aea635a7580342a46f222019fe6fc450a8455769d31cc6ac99e286507) |
 | Owner wallet (demo) | [`0x05752652…f2b39`](https://sepolia.voyager.online/contract/0x05752652780fd13c515d31395f19cb63e2be9d90d376d266a5a44b80ab2f2b39), an OpenZeppelin account standing in for the player's Argent or Braavos wallet |
-| Agent key `kult-agent-1` | `0x2c42185b9c88060486e0bd6b4cf461f84f41c5fa9fcbdd427dfacedff4e28a7` |
+| Merchant | [`0x0787e675…8ef8`](https://sepolia.voyager.online/contract/0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8), a separate address from the owner wallet (an agent account from an earlier run, so the test STRK can be recovered) |
+| Agent key `kult-agent-1` | `0x725622f431af14ddb2f96fa3db7a22ffb31c0c981c8d8d219cdce8cd3c9dec7` |
 | Agent policy | STRK only. 4 STRK per payment, 10 STRK and 5 payments per 24 hours. Fees at most 1 STRK per transaction and 3 STRK per day, tip at most 10⁹ FRI per unit of L2 gas. Allow-listed recipients only (the merchant). No expiry. |
 | Shared limits | 20 STRK and 5 STRK of fees per 24 hours, across all agents |
 
-| # | What happened | Result | Evidence |
-|---|---|---|---|
-| 1 | Owner deploys the agent account | Deployed | [tx](https://sepolia.voyager.online/tx/0x2cd0df7ecc9938a059f9f95472d854153e01e90abb07cd71221864a0cd817fb) |
-| 1 | Owner funds it with 12 STRK, sets the shared limits, adds `kult-agent-1`, allow-lists the merchant (one multicall) | Succeeded | [tx](https://sepolia.voyager.online/tx/0x46b0a6e00f5b313cce5dd642dc03d70205fbfca5ac6530b5f6180e9a0380c24) |
-| 2 | Agent pays 3 STRK | **Succeeded**, 7 STRK left today | [tx](https://sepolia.voyager.online/tx/0x70fe53d5cf4eb79c1475bedff2b0a010b5347db260baf7210005b9a84b099cd) |
-| 3 | Agent tries 5 STRK in one payment | **Blocked**: per-payment limit | RPC: `starknet_addInvokeTransaction` → error 55 "Account validation failed": `'over per-payment cap'` |
-| 4 | Agent pays 4 STRK | **Succeeded**, 3 STRK left today | [tx](https://sepolia.voyager.online/tx/0x721a5343ab65bcea826aa24c990e1e884e05d106ebe97516d17444bea96d096) |
-| 5 | Agent tries 4 STRK more: under the cap, over the day | **Blocked**: cumulative limit | RPC: error 55: `'over period limit'` |
-| 6 | Agent tries 1 STRK to an address the owner never allowed | **Blocked**: recipient allow-list | RPC: error 55: `'recipient not allowed'` |
-| 7 | Agent tries 1 STRK with fee bounds of 1.5 STRK | **Blocked**: fee cap | RPC: error 55: `'over fee cap'` |
-| 8 | Owner revokes the agent | Succeeded | [tx](https://sepolia.voyager.online/tx/0x910ff1eb74305f98ab553f89d16d74761b54064004db96059e96ba301cd762) |
-| 9 | Agent tries 1 STRK, within every limit | **Blocked**: post-revocation | RPC: error 55: `'agent revoked'` |
+| # | What happened | Result | Block | Evidence |
+|---|---|---|---|---|
+| 1 | Owner deploys the agent account | Deployed | 19525513 | [tx](https://sepolia.voyager.online/tx/0x10b36f49309efa3377c3dac104c9398f469bff9d6c02ca642bc225e0a41de5a) |
+| 1 | Owner funds it with 12 STRK, sets the shared limits, adds `kult-agent-1`, allow-lists the merchant (one multicall) | Succeeded | 19525522 | [tx](https://sepolia.voyager.online/tx/0x3e22dd9b286c67ce7a284e0fb8fd9bd621f3bc82dcd65f93f66302fdcd0b68f) |
+| 2 | Agent pays 3 STRK | **Succeeded**, 7 STRK left today | 19525528 | [tx](https://sepolia.voyager.online/tx/0x4fe5a9252d5f27d84a74348a20cc30681301ba2df7237955c9b600abca68e06) |
+| 3 | Agent tries 5 STRK in one payment | **Blocked**: per-payment limit | none | RPC: `starknet_addInvokeTransaction` → error 55 "Account validation failed": `'over per-payment cap'` |
+| 4 | Agent pays 4 STRK | **Succeeded**, 3 STRK left today | 19525533 | [tx](https://sepolia.voyager.online/tx/0x4bf2a2281249d41acb4f2f6a908eaa604fe1148f8c963850c7e599cbef0b627) |
+| 5 | Agent tries 4 STRK more: under the cap, over the day | **Blocked**: cumulative limit | none | RPC: error 55: `'over period limit'` |
+| 6 | Agent tries 1 STRK to an address the owner never allowed | **Blocked**: recipient allow-list | none | RPC: error 55: `'recipient not allowed'` |
+| 7 | Agent tries 1 STRK with fee bounds of 1.5 STRK | **Blocked**: fee cap | none | RPC: error 55: `'over fee cap'` |
+| 8 | Owner revokes the agent | Succeeded | 19525543 | [tx](https://sepolia.voyager.online/tx/0x4d9f7675c4ccd721611c5ae615fee069b5f04d0df9ec85e2a6ffb0fba7491cc) |
+| 9 | Agent tries 1 STRK, within every limit | **Blocked**: post-revocation | none | RPC: error 55: `'agent revoked'` |
 
-All seven transactions were re-checked through a second RPC (publicnode): every receipt is `SUCCEEDED` / `ACCEPTED_ON_L2`, in blocks 19444623–19444657. The two agent payments cost 0.154 and 0.114 STRK in fees. After the run, the agent account's nonce is 2 (the two payments) and its balance is 4.7316 STRK, which shows that none of the five blocked attempts reached the chain or cost a fee. The script checks this after every blocked attempt: same nonce, same balance. Full addresses, the policy and each step's result or RPC error are in [`demo/deployments/sepolia.json`](demo/deployments/sepolia.json).
+The run sent five transactions (deploy, setup, two payments, revoke); with the class declaration from 10 December that makes six transaction links above. All six were re-checked through a second RPC (publicnode): every receipt is `SUCCEEDED`, and each Voyager page shows "Transaction Executed". The two agent payments cost 0.171 and 0.126 STRK in fees. After the run, the agent account's nonce is 2 (the two payments) and its balance is 4.7032 STRK, which shows that none of the five blocked attempts reached the chain or cost a fee. The script checks this after every blocked attempt: same nonce, same balance. Full addresses, block numbers, the policy and each step's result or RPC error are in [`demo/deployments/sepolia.json`](demo/deployments/sepolia.json).
+
+The payment-count cap (`max_payments_per_period`) and the tip cap (`max_tip`) are covered by the tests, not shown in the live run.
 
 ### Why the blocked payments have no explorer link
 
@@ -179,7 +182,7 @@ scarb build
 snforge test
 ```
 
-Result on 10 December 2026: `Tests: 102 passed, 0 failed, 0 ignored, 0 filtered out`. The fuzz tests run 64 cases each by default; CI runs them with `--fuzzer-runs 256`.
+Result on 12 December 2026: `Tests: 102 passed, 0 failed, 0 ignored, 0 filtered out`. The fuzz tests run 64 cases each by default; CI runs them with `--fuzzer-runs 256`.
 
 Cairo 2.22 compiles to Sierra 1.10.0. As of December 2026, Starknet Sepolia (v0.14.4) accepts Sierra 1.10.0 only, so older compilers won't declare there.
 
@@ -268,5 +271,6 @@ The default Sepolia RPC is `https://starknet-sepolia.drpc.org`. Set `SEPOLIA_RPC
 - **Validation clock.** Validation sees the block time rounded down to the hour, so near an expiry or a rollover it is stricter than execution, never looser. An agent may be refused for up to an hour early.
 - **Not covered here:** SNIP-9 outside execution, paymasters and session keys. Only the owner can approve recipients; there's no per-recipient limit.
 - **No audit.** Testnet only; not for mainnet funds.
+- **Demo keys.** The demo owner wallet's signing key was rotated on 12 December 2026 ([`set_public_key` tx](https://sepolia.voyager.online/tx/0x4a002ce843a61bd6540ed91523fdef197cc9ed0bb8113bb493541f90c6a3a2a)) before the run above; the old key no longer signs for it. No private key is in this repository or its history; `.env` is git-ignored. The agent key is generated fresh for each run and never stored.
 
 Good next steps: an external audit, Sepolia USDC as a second token, paymaster support, and a "Revoke agent" button in Kult World that calls `revoke_agent` from the player's wallet.

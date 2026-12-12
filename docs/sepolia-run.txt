@@ -1,0 +1,79 @@
+
+> demo:sepolia
+> tsx src/demo.ts --sepolia
+
+
+KULT agent account on Starknet Sepolia
+    RPC            https://starknet-sepolia.drpc.org
+    Owner wallet   0x05752652780fd13c515d31395f19cb63e2be9d90d376d266a5a44b80ab2f2b39
+    Merchant       0x0787e675f2c6e75252787d063b52070214a02e26e7a6fa066f759046d00d8ef8
+
+[1] Deploy the agent account; the owner sets the limits and adds kult-agent-1
+    Class          0xf8e6f95907332333e7d970894903d8e13562cbaffc167526def38495ef1272 (already declared)
+    Agent account  0x04b78e5aea635a7580342a46f222019fe6fc450a8455769d31cc6ac99e286507
+    Voyager        https://sepolia.voyager.online/contract/0x04b78e5aea635a7580342a46f222019fe6fc450a8455769d31cc6ac99e286507
+    Agent key      0x725622f431af14ddb2f96fa3db7a22ffb31c0c981c8d8d219cdce8cd3c9dec7 (kult-agent-1)
+    ✔ Owner funded the account with 12 STRK, set shared limits, added kult-agent-1, allow-listed the merchant
+    Voyager        https://sepolia.voyager.online/tx/0x3e22dd9b286c67ce7a284e0fb8fd9bd621f3bc82dcd65f93f66302fdcd0b68f
+    Agent status   Active
+    Policy         4 STRK per payment, 10 STRK and 5 payments per 24h, fees ≤ 1 STRK/tx and 3 STRK/day, allow-listed recipients only
+    Used today     0 STRK in 0 payments, 0 STRK of fees counted
+    Fee bound      0.3760 STRK per payment (cap 1 STRK)
+
+[2] The agent pays 3 STRK
+    ✔ Agent pays 3 STRK: succeeded
+    Voyager        https://sepolia.voyager.online/tx/0x4fe5a9252d5f27d84a74348a20cc30681301ba2df7237955c9b600abca68e06
+    Remaining      7 STRK today
+
+[3] The agent tries to pay 5 STRK in one payment
+    ✖ Blocked by the account: over per-payment cap
+    Node said      starknet_addInvokeTransaction → error 55 "Account validation failed": 'over per-payment cap'
+    On-chain       nothing: nonce still 1, balance still 8.8294 STRK, no fee paid
+
+[4] The agent pays 4 STRK
+    ✔ Agent pays 4 STRK: succeeded
+    Voyager        https://sepolia.voyager.online/tx/0x4bf2a2281249d41acb4f2f6a908eaa604fe1148f8c963850c7e599cbef0b627
+    Remaining      3 STRK today
+
+[5] The agent tries to pay 4 STRK more (each payment is under the cap, the day is not)
+    ✖ Blocked by the account: over period limit
+    Node said      starknet_addInvokeTransaction → error 55 "Account validation failed": 'over period limit'
+    On-chain       nothing: nonce still 2, balance still 4.7032 STRK, no fee paid
+
+[6] The agent tries to pay 1 STRK to an address the owner never allowed
+    ✖ Blocked by the account: recipient not allowed
+    Node said      starknet_addInvokeTransaction → error 55 "Account validation failed": 'recipient not allowed'
+    On-chain       nothing: nonce still 2, balance still 4.7032 STRK, no fee paid
+
+[7] The agent tries to pay 1 STRK with fee bounds of 1.5 STRK
+    Fee bound      1.5000 STRK (cap 1 STRK)
+    ✖ Blocked by the account: over fee cap
+    Node said      starknet_addInvokeTransaction → error 55 "Account validation failed": 'over fee cap'
+    On-chain       nothing: nonce still 2, balance still 4.7032 STRK, no fee paid
+
+[8] The owner revokes the agent
+    ✔ kult-agent-1 revoked by the owner wallet
+    Voyager        https://sepolia.voyager.online/tx/0x4d9f7675c4ccd721611c5ae615fee069b5f04d0df9ec85e2a6ffb0fba7491cc
+    Agent status   Revoked
+    Policy         4 STRK per payment, 10 STRK and 5 payments per 24h, fees ≤ 1 STRK/tx and 3 STRK/day, allow-listed recipients only
+    Used today     7 STRK in 2 payments, 0.6863 STRK of fees counted
+
+[9] The agent tries to pay 1 STRK (within every limit)
+    ✖ Blocked by the account: agent revoked
+    Node said      starknet_addInvokeTransaction → error 55 "Account validation failed": 'agent revoked'
+    On-chain       nothing: nonce still 2, balance still 4.7032 STRK, no fee paid
+
+Summary
+    Deploy agent account         deployed                         https://sepolia.voyager.online/tx/0x10b36f49309efa3377c3dac104c9398f469bff9d6c02ca642bc225e0a41de5a
+    Owner sets up the agent      succeeded                        https://sepolia.voyager.online/tx/0x3e22dd9b286c67ce7a284e0fb8fd9bd621f3bc82dcd65f93f66302fdcd0b68f
+    Agent pays 3 STRK            succeeded                        https://sepolia.voyager.online/tx/0x4fe5a9252d5f27d84a74348a20cc30681301ba2df7237955c9b600abca68e06
+    Agent tries 5 STRK           blocked: over per-payment cap    no transaction, no fee
+    Agent pays 4 STRK            succeeded                        https://sepolia.voyager.online/tx/0x4bf2a2281249d41acb4f2f6a908eaa604fe1148f8c963850c7e599cbef0b627
+    Agent tries 4 STRK more      blocked: over period limit       no transaction, no fee
+    Agent pays a stranger        blocked: recipient not allowed   no transaction, no fee
+    Agent tries a 1.5 STRK fee   blocked: over fee cap            no transaction, no fee
+    Owner revokes agent          succeeded                        https://sepolia.voyager.online/tx/0x4d9f7675c4ccd721611c5ae615fee069b5f04d0df9ec85e2a6ffb0fba7491cc
+    Agent tries 1 STRK, revoked  blocked: agent revoked           no transaction, no fee
+
+    Saved to C:\Users\RENTKAR\Desktop\0g-ai\kult-starknet-agent\demo\deployments\sepolia.json
+
